@@ -2,7 +2,7 @@
 
 **Nom de l'équipe** : CHINA
 
-**Dépôt** : https://github.com/<owner>/<repo>
+**Dépôt** : https://github.com/Reno-Y/Atelier_pipeline
 
 <!-- Un tableau par rôle, séparés par un titre : chacun ne modifie que le sien, sans conflit avec les autres. -->
 
@@ -28,7 +28,7 @@
 
 | Login GitHub | Rôle(s) | Prénom Nom |
 |---|---|---|
-| @LOGIN_OPS | CI & Ops | <nom prénom> |
+| @Reno-Y | CI & Ops | Renaud Yoganathan |
 
 <!--
 Règles :
