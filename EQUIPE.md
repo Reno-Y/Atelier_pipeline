@@ -22,7 +22,7 @@
 
 | Login GitHub | Rôle(s) | Prénom Nom |
 |---|---|---|
-| @LOGIN_INFRA | Plateforme | <nom prénom> |
+| @hedimourali | Plateforme | Hedi MOURALI |
 
 ### Rôle 4 — CI & Ops
 
