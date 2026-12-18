@@ -1,6 +1,6 @@
 # 👥 Équipe
 
-**Nom de l'équipe** : <nom de l'équipe>
+**Nom de l'équipe** : CHINA
 
 **Dépôt** : https://github.com/<owner>/<repo>
 
@@ -16,7 +16,7 @@
 
 | Login GitHub | Rôle(s) | Prénom Nom |
 |---|---|---|
-| @LOGIN_WORKER | Worker | <nom prénom> |
+| @MalakTRJ | Worker | Malak MOUKHLISSE |
 
 ### Rôle 3 — Plateforme
 
