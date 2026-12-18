@@ -17,7 +17,7 @@ CI & Ops
 
 | PR relue | Ce que j'ai vérifié / proposé |
 |---|---|
-| #  | |
+| #2 (chore(team): add MalakTRJ as Worker) | Format du commit et `Refs #1`, ligne Worker dans EQUIPE.md, placeholder `@LOGIN_WORKER` remplacé dans CODEOWNERS, fiche `equipe/MalakTRJ.md` présente, aucune ligne d'un coéquipier supprimée. Approuvée. |
 
 ## Une difficulté rencontrée et comment je l'ai résolue
 
