@@ -110,38 +110,67 @@ def process(body, s3, table):
     log.info("job %s terminé : %s", job["job_id"], stats)
 
 
-def handle(message, sqs, queue_url, s3, table):
-    """Traite un message et décide de son sort : supprimé, FAILED, ou retenté (→ DLQ)."""
-    receipt = message["ReceiptHandle"]
-    start = time.perf_counter()
+def release(message, sqs, queue_url):
+    """Rend le message immédiatement visible : il sera retenté (puis DLQ après 3 réceptions)."""
     try:
-        process(message["Body"], s3, table)
-        PROCESSING_SECONDS.observe(time.perf_counter() - start)
-        sqs.delete_message(QueueUrl=queue_url, ReceiptHandle=receipt)
-        JOBS_PROCESSED.inc()
-    except PermanentError as exc:
-        log.error("échec définitif : %s", exc)
-        try:
-            item = base_item(json.loads(message["Body"]))
-            table.put_item(
-                Item={
-                    **item,
-                    "status": "FAILED",
-                    "error": str(exc),
-                    "processed_at": datetime.now(UTC).isoformat(),
-                }
-            )
-        except Exception:  # noqa: BLE001
-            log.exception("impossible d'écrire l'item FAILED")
-        sqs.delete_message(QueueUrl=queue_url, ReceiptHandle=receipt)
-        JOBS_FAILED.inc()
+        sqs.change_message_visibility(
+            QueueUrl=queue_url, ReceiptHandle=message["ReceiptHandle"], VisibilityTimeout=0
+        )
     except Exception:  # noqa: BLE001
-        log.exception("erreur passagère, le message sera retenté (puis DLQ)")
-        JOBS_FAILED.inc()
+        log.exception("impossible de remettre le message en visibilité 0")
+
+
+def mark_failed(body, error, table):
+    """Écrit l'item FAILED complet. Toute exception remonte à l'appelant."""
+    table.put_item(
+        Item={
+            **base_item(json.loads(body)),
+            "status": "FAILED",
+            "error": error,
+            "processed_at": datetime.now(UTC).isoformat(),
+        }
+    )
+
+
+def handle(message, sqs, queue_url, s3, table):
+    """Traite un message et décide de son sort : supprimé, FAILED, ou retenté (→ DLQ).
+
+    Le message n'est supprimé que si un état final (DONE ou FAILED) est écrit dans
+    DynamoDB : sinon le job resterait bloqué en PENDING sans plus aucun message.
+    """
+    receipt = message["ReceiptHandle"]
+    with PROCESSING_SECONDS.time():
         try:
-            sqs.change_message_visibility(QueueUrl=queue_url, ReceiptHandle=receipt, VisibilityTimeout=0)
+            process(message["Body"], s3, table)
+        except PermanentError as exc:
+            log.error("échec définitif : %s", exc)
+            JOBS_FAILED.inc()
+            try:
+                mark_failed(message["Body"], str(exc), table)
+            except Exception:  # noqa: BLE001
+                log.exception("impossible d'écrire l'item FAILED, le message sera retenté")
+                release(message, sqs, queue_url)
+                return
+            sqs.delete_message(QueueUrl=queue_url, ReceiptHandle=receipt)
         except Exception:  # noqa: BLE001
-            log.exception("impossible de remettre le message en visibilité 0")
+            log.exception("erreur passagère, le message sera retenté (puis DLQ)")
+            JOBS_FAILED.inc()
+            release(message, sqs, queue_url)
+        else:
+            sqs.delete_message(QueueUrl=queue_url, ReceiptHandle=receipt)
+            JOBS_PROCESSED.inc()
+
+
+def handle_batch(messages, sqs, queue_url, s3, table):
+    """Traite un lot reçu. Après SIGTERM, seul le message en cours est terminé :
+    les suivants sont rendus visibles tout de suite pour un autre replica."""
+    for i, message in enumerate(messages):
+        if not running:
+            log.info("arrêt demandé : %d message(s) rendu(s) à la queue", len(messages) - i)
+            for rest in messages[i:]:
+                release(rest, sqs, queue_url)
+            return
+        handle(message, sqs, queue_url, s3, table)
 
 
 def get_queue_url(sqs):
@@ -172,8 +201,7 @@ def main():
             log.warning("receive_message a échoué (%s), nouvel essai dans 2 s", exc)
             time.sleep(2)
             continue
-        for message in resp.get("Messages", []):
-            handle(message, sqs, queue_url, s3, table)
+        handle_batch(resp.get("Messages", []), sqs, queue_url, s3, table)
     log.info("arrêt propre")
 
 

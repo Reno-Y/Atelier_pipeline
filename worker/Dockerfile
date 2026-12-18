@@ -6,7 +6,8 @@ WORKDIR /build
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# --only-binary : wheels uniquement, aucun setup.py exécuté au build (SonarCloud docker:S8541)
+RUN pip install --no-cache-dir --only-binary :all: -r requirements.txt
 
 # --- Stage 2 : image finale minimale ---
 FROM python:3.12.16-slim-trixie
