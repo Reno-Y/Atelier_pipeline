@@ -13,6 +13,7 @@ CI & Ops
 |---|---|---|
 | #14 | feat(ops): scrape api and worker metrics in Prometheus | #11 |
 | #17 | feat(ops): provision Grafana dashboard with 5 pipeline panels | #12 |
+| #28 | ci(ci): build images and scan them with Trivy | #13 |
 
 ## Les reviews que j'ai faites
 
