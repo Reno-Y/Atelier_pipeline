@@ -8,6 +8,7 @@ import sys
 import boto3
 import pytest
 from moto import mock_aws
+from prometheus_client import REGISTRY
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -87,3 +88,43 @@ def test_sigterm_stops_loop():
     worker.running = True
     worker.stop(15, None)
     assert worker.running is False
+
+
+def test_failed_write_error_keeps_message(aws_env):
+    """Si l'item FAILED ne peut pas être écrit, le message n'est pas supprimé (sinon job perdu en PENDING)."""
+    s3, sqs, url, _table = aws_env
+    broken_table = boto3.resource("dynamodb").Table("table-absente")
+    msg = send_and_receive(sqs, url, json.dumps({"job_id": "j3", "bucket": "uploads", "key": "j3/absent"}))
+    worker.handle(msg, sqs, url, s3, broken_table)  # ne doit pas lever d'exception
+    again = sqs.receive_message(QueueUrl=url)["Messages"]
+    assert json.loads(again[0]["Body"])["job_id"] == "j3"
+
+
+def test_sigterm_releases_rest_of_batch(aws_env, monkeypatch):
+    """Après SIGTERM, seul le message en cours est traité : les autres retournent dans la queue."""
+    s3, sqs, url, table = aws_env
+    for n in (1, 2, 3):
+        sqs.send_message(QueueUrl=url, MessageBody=f"m{n}")
+    batch = sqs.receive_message(QueueUrl=url, MaxNumberOfMessages=3)["Messages"]
+    assert len(batch) == 3
+    handled = []
+
+    def fake_handle(message, *_args):
+        handled.append(message["Body"])
+        worker.stop(15, None)  # SIGTERM pendant le 1er message
+
+    monkeypatch.setattr(worker, "handle", fake_handle)
+    monkeypatch.setattr(worker, "running", True)
+    worker.handle_batch(batch, sqs, url, s3, table)
+    assert len(handled) == 1
+    back = sqs.receive_message(QueueUrl=url, MaxNumberOfMessages=3)["Messages"]
+    assert sorted(m["Body"] for m in back) == sorted(b["Body"] for b in batch[1:])
+
+
+def test_processing_time_measured_on_failure(aws_env):
+    s3, sqs, url, table = aws_env
+    count = "job_processing_seconds_count"
+    before = REGISTRY.get_sample_value(count) or 0
+    msg = send_and_receive(sqs, url, json.dumps({"job_id": "j4", "bucket": "uploads", "key": "j4/absent"}))
+    worker.handle(msg, sqs, url, s3, table)
+    assert REGISTRY.get_sample_value(count) == before + 1
