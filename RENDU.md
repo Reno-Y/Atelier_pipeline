@@ -8,23 +8,37 @@
 
 ---
 
-## 1. Rôle API — @…
+## 1. Rôle API — @Pitrox17 (John Zhan)
 
 **Q1.** Pourquoi `POST /upload` renvoie-t-il `202 Accepted` et pas `200 OK` ? Que doit faire le client ensuite ?
 
-> …
+> Le code `202` confirme que l’API a enregistré le dépôt et transmis le travail à SQS.
+> Le calcul des statistiques peut encore échouer. Le client conserve le `job_id` reçu
+> et interroge `GET /status/<job_id>` à intervalles espacés tant que le statut vaut `PENDING`.
+> Il affiche les résultats si le statut passe à `DONE` ou l’erreur en cas de `FAILED`.
 
 **Q2.** Dans quel ordre l'API écrit-elle dans S3, DynamoDB et SQS ? Que se passerait-il si on envoyait le message SQS **avant** d'écrire `PENDING` ?
 
-> …
+> L’API écrit le fichier dans S3, crée l’item `PENDING` dans DynamoDB, puis publie dans SQS.
+> Si le message partait avant la deuxième étape, un worker rapide pourrait déjà enregistrer
+> `DONE` ou `FAILED`. Le `put_item` de l’API écraserait alors ce résultat avec `PENDING`,
+> même si le worker a terminé et supprimé le message.
 
 **Q3.** Comment l'API obtient-elle ses identifiants AWS en compose, puis en Swarm ? Pourquoi garder un « repli » sur les variables d'environnement ?
 
-> …
+> En Swarm, `read_secret` lit en priorité `/run/secrets/aws_access_key_id` et
+> `/run/secrets/aws_secret_access_key`. Si le fichier demandé est absent, la fonction
+> consulte `AWS_ACCESS_KEY_ID` ou `AWS_SECRET_ACCESS_KEY`. Ce repli permet à Compose
+> et aux tests moto d’utiliser des valeurs factices avec la même application.
 
 **Q4.** Comparez `docker history` de votre image avant / après le multi-stage. Qu'est-ce qui a disparu de l'image finale, et pourquoi la taille ne baisse-t-elle pas autant qu'espéré ?
 
-> …
+> En additionnant les couches avec `docker history --human=false`, j’ai mesuré
+> [1 282 Mo avant et 195 Mo après](https://github.com/Reno-Y/Atelier_pipeline/actions/runs/50331430931/job/155259815895).
+> Le passage à la base `slim` retire une grande partie des outils système. Les couches
+> `COPY requirements.txt` et `RUN pip install` restent dans le premier étage.
+> L’image finale contient toujours Python et ses bibliothèques système, ainsi que
+> les dépendances de l’API copiées depuis `/opt/venv` (61,1 Mo).
 
 ## 2. Rôle Worker — @…
 
