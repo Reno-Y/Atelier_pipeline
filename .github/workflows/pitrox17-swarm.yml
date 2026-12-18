@@ -1,0 +1,77 @@
+name: API Swarm verification
+on:
+  push:
+    branches: [ci/pitrox17-swarm]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Compose
+        run: |
+          docker compose up -d --build --wait --wait-timeout 120
+          tests/e2e.sh
+          ./scripts/check.sh api
+      - name: Swarm
+        run: |
+          ./scripts/swarm-up.sh
+          for i in {1..60}; do
+            n=$(docker stack services pipeline --format '{{.Name}} {{.Replicas}}' | grep -Ec '^pipeline_(api|worker) 2/2' || true)
+            if [ "$n" = 2 ]; then break; fi
+            sleep 2
+          done
+          docker stack services pipeline
+          test "$n" = 2
+          docker exec "$(docker ps -qf name=pipeline_api | head -1)" ls /run/secrets
+          tests/e2e.sh
+      - name: Update
+        run: |
+          set -euo pipefail
+          export TAG=1.1.0
+          docker compose build api
+          docker compose push api
+          printf 'FROM localhost:5000/pipeline-api:1.1.0\nCMD ["false"]\n' | docker build -t localhost:5000/pipeline-api:broken -
+          docker push localhost:5000/pipeline-api:broken
+          probe() {
+            while true; do
+              curl -fsS -m 2 http://localhost:8000/healthz || echo ERROR
+              sleep 0.5
+            done
+          }
+          curl -fsS localhost:8000/healthz
+          for tag in 1.1.0 broken; do
+            probe > "$tag.log" &
+            pid=$!
+            sleep 1
+            start=$SECONDS
+            docker service update -d --image localhost:5000/pipeline-api:$tag pipeline_api
+            for i in {1..150}; do
+              state=$(docker service inspect pipeline_api --format '{{.UpdateStatus.State}}')
+              case "$state" in completed|rollback_completed|paused|rollback_paused) break;; esac
+              sleep 1
+            done
+            echo "RESULT $tag $state $((SECONDS-start)) seconds"
+            sleep 3
+            kill "$pid" || true
+            echo "PROBES $tag"
+            uniq -c "$tag.log"
+            docker service inspect pipeline_api --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}'
+            docker service ps pipeline_api --format '{{.Image}} {{.CurrentState}} {{.Error}}'
+            curl -fsS localhost:8000/healthz | grep 1.1.0
+            if [ "$tag" = broken ]; then test "$state" = rollback_completed; else test "$state" = completed; fi
+          done
+          tests/e2e.sh
+      - if: failure()
+        run: |
+          docker stack services pipeline || true
+          docker service ps pipeline_api --no-trunc || true
+          docker service logs --tail 10 pipeline_api || true
+          docker service logs --tail 10 pipeline_init || true
