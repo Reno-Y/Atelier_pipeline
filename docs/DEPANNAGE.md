@@ -26,6 +26,20 @@ Commencez toujours par : `docker compose ps -a` puis `docker compose logs <servi
 | Les données disparaissent après `down` | mode mémoire ou `down -v` | `FLOCI_STORAGE_MODE=persistent` + volume `floci-data` ; ne pas utiliser `-v` |
 | Utiliser l'AWS CLI depuis le terminal | — | `aws --endpoint-url http://localhost:4566 sqs list-queues` (variables déjà définies dans le Codespace) |
 
+### Dépôt en `PENDING` après une erreur 500 sur `POST /upload`
+
+Si la publication SQS échoue, le fichier peut déjà être dans S3 et le dépôt
+dans DynamoDB. Sans message dans `jobs`, le worker ne peut pas traiter ce dépôt.
+
+1. Consultez `docker compose logs api init floci` à l'heure du dépôt. Vérifiez
+   que la queue `jobs` existe et que Floci répond.
+2. Si la queue manque, relancez `docker compose run --rm init`. Cette commande
+   recrée les ressources manquantes sans republier les anciens messages.
+3. En cas de timeout, vérifiez le statut du dépôt dans `results` avant tout
+   nouvel envoi. SQS a pu recevoir le message malgré l'erreur. Si l'échec
+   de publication est confirmé, renvoyez le fichier après correction et
+   conservez le nouveau `job_id`. L'ancien dépôt reste en `PENDING`.
+
 ## Images & sécurité
 
 | Symptôme | Cause probable | Solution |
