@@ -65,7 +65,11 @@ sequenceDiagram
 | `front` | api, prometheus, grafana (+ portainer en Swarm) | ce qui est exposé aux utilisateurs |
 | `back` | floci, init, api, worker, prometheus | données et traitements internes |
 
-> 📝 **À compléter par le rôle Plateforme** (PR relue par l'équipe) : pourquoi ce découpage ? Quel risque évite-t-il ?
+**Pourquoi ce découpage ?** C'est le principe du moindre privilège appliqué au réseau : chaque conteneur ne voit que les services dont il a besoin. `front` porte ce qui est exposé aux utilisateurs, `back` porte les données (Floci) et les traitements internes (worker, init). Seuls `api` et `prometheus` ont une raison de parler aux deux côtés : ce sont les deux seuls ponts.
+
+**Quel risque évite-t-il ?** Si un service exposé est compromis (Grafana, par exemple), l'attaquant n'a pas de route vers Floci : il ne peut ni lire le bucket, ni vider la queue, ni modifier la table. De même, le worker n'est joignable par aucun client : il ne fait que consommer la queue. Le rayon d'impact d'une faille reste limité à son réseau.
+
+On le vérifie en marche avec `docker inspect` : l'api est attachée à `pipeline_front` et `pipeline_back`, le worker seulement à `pipeline_back` (contrôlé par `./scripts/check.sh infra`). En complément, Floci n'est publié que sur `127.0.0.1:4566` en dev, et pas du tout en Swarm.
 
 ## Stockage
 
