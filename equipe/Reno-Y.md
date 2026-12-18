@@ -19,6 +19,7 @@ CI & Ops
 |---|---|
 | #2 (chore(team): add MalakTRJ as Worker) | Format du commit et `Refs #1`, ligne Worker dans EQUIPE.md, placeholder `@LOGIN_WORKER` remplacé dans CODEOWNERS, fiche `equipe/MalakTRJ.md` présente, aucune ligne d'un coéquipier supprimée. Approuvée. |
 | #5 (chore(team): add hedimourali as Plateforme) | Format du commit et `Refs #1`, ligne Plateforme dans EQUIPE.md, les 3 placeholders `@LOGIN_INFRA` remplacés dans CODEOWNERS (`/infra/`, `/compose.yml`, `/stack.yml`), fiche `equipe/hedimourali.md` présente, aucune ligne d'un coéquipier supprimée. Approuvée. |
+| #6 (chore(team): add Pitrox17 as API) | Format du commit et `Refs #1`, ligne API dans EQUIPE.md, dernier placeholder `@LOGIN_API` remplacé dans CODEOWNERS, fiche `equipe/Pitrox17.md` présente, aucune ligne d'un coéquipier supprimée. Suggestion : indiquer #6 dans sa fiche. Approuvée et mergée. |
 
 ## Une difficulté rencontrée et comment je l'ai résolue
 
