@@ -11,7 +11,7 @@ Worker
 | PR | Titre | Issue fermée |
 |---|---|---|
 | [#2](https://github.com/Reno-Y/Atelier_pipeline/pull/2) | chore(team): add MalakTRJ as Worker | Aucune (Refs #1) |
-| [#21](https://github.com/Reno-Y/Atelier_pipeline/pull/21) | feat(worker): implement job processing, metrics and non-root image | # |
+| [#21](https://github.com/Reno-Y/Atelier_pipeline/pull/21) | feat(worker): implement job processing, metrics and non-root image | [#16](https://github.com/Reno-Y/Atelier_pipeline/issues/16) |
 
 ## Les reviews que j'ai faites
 
